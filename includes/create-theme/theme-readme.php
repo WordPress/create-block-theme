@@ -290,6 +290,14 @@ GNU General Public License for more details.
 			return $readme_content;
 		}
 		$pattern = '/(' . preg_quote( $prop_name, '/' ) . ')(.*?)(\n|$)/s';
+
+		// If the property is not in the readme yet, add it at the end of the header, before the first section.
+		if ( ! preg_match( $pattern, $readme_content ) ) {
+			$section_start = preg_match( '/^== /m', $readme_content, $section, PREG_OFFSET_CAPTURE ) ? $section[0][1] : strlen( $readme_content );
+			$header        = rtrim( substr( $readme_content, 0, $section_start ) );
+			return ( '' === $header ? '' : $header . "\n" ) . "{$prop_name}: {$prop_value}\n\n" . substr( $readme_content, $section_start );
+		}
+
 		preg_match_all( $pattern, $readme_content, $matches );
 		$current_uri    = $matches[0][0];
 		$updated_readme = str_replace( $current_uri, "{$prop_name}: {$prop_value}\n", $readme_content );
