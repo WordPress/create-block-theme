@@ -350,7 +350,7 @@ GNU General Public License for more details.
 	 */
 	private static function sanitize( $readme_content ) {
 		// Replaces DOS line endings with Unix line endings
-		$readme_content = str_replace( "\r\n", '', $readme_content );
+		$readme_content = str_replace( "\r\n", "\n", $readme_content );
 		return $readme_content;
 	}
 }
