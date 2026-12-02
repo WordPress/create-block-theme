@@ -369,6 +369,44 @@ class Test_Create_Block_Theme_Patterns extends WP_UnitTestCase {
 		$this->uninstall_theme( $test_theme_slug );
 	}
 
+	public function test_add_patterns_to_theme_ignores_partial_filename_matches() {
+		$admin = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $admin );
+
+		$test_theme_slug = $this->create_blank_theme();
+		$patterns_dir    = get_stylesheet_directory() . '/patterns';
+		wp_mkdir_p( $patterns_dir );
+		file_put_contents( $patterns_dir . '/super-hero.php', '<?php // existing' );
+
+		$this->make_wp_block_post( '<p>hero</p>', 'hero' );
+
+		$result = CBT_Theme_Patterns::add_patterns_to_theme();
+
+		$this->assertNotWPError( $result, 'A pattern named "hero" must not collide with super-hero.php' );
+		$this->assertFileExists( $patterns_dir . '/hero.php' );
+
+		$this->uninstall_theme( $test_theme_slug );
+	}
+
+	public function test_add_patterns_to_theme_errors_on_exact_filename_match() {
+		$admin = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $admin );
+
+		$test_theme_slug = $this->create_blank_theme();
+		$patterns_dir    = get_stylesheet_directory() . '/patterns';
+		wp_mkdir_p( $patterns_dir );
+		file_put_contents( $patterns_dir . '/hero.php', '<?php // existing' );
+
+		$this->make_wp_block_post( '<p>hero</p>', 'hero' );
+
+		$result = CBT_Theme_Patterns::add_patterns_to_theme();
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'pattern_already_exists', $result->get_error_code() );
+
+		$this->uninstall_theme( $test_theme_slug );
+	}
+
 	public function test_add_patterns_to_theme_localizes_backslash_quote_text() {
 		$admin = $this->factory->user->create( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $admin );

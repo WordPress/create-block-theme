@@ -213,17 +213,11 @@ class CBT_Theme_Patterns {
 			}
 
 			foreach ( $pattern_query->posts as $pattern ) {
-				$pattern        = self::pattern_from_wp_block( $pattern );
-				$pattern        = self::prepare_pattern_for_export( $pattern, $options );
-				$pattern_exists = false;
-
+				$pattern = self::pattern_from_wp_block( $pattern );
+				$pattern = self::prepare_pattern_for_export( $pattern, $options );
 				// Check pattern name doesn't already exist before creating the file.
-				$existing_patterns = glob( $patterns_dir . DIRECTORY_SEPARATOR . '*.php' );
-				foreach ( $existing_patterns as $existing_pattern ) {
-					if ( strpos( $existing_pattern, $pattern->name . '.php' ) !== false ) {
-						$pattern_exists = true;
-					}
-				}
+				// Compare the exact file name, not a substring of the path (e.g. "hero" vs "super-hero.php").
+				$pattern_exists = file_exists( $patterns_dir . DIRECTORY_SEPARATOR . $pattern->name . '.php' );
 
 				if ( $pattern_exists ) {
 					return new WP_Error(
