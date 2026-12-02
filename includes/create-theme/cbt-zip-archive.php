@@ -28,6 +28,11 @@ if ( class_exists( 'ZipArchive' ) ) {
 			$dirname = $this->theme_folder . '/' . $dirname;
 			return parent::addEmptyDir( $dirname );
 		}
+
+		public function locateNameInTheme( $name ) {
+			$name = $this->theme_folder . '/' . $name;
+			return false !== parent::locateName( $name );
+		}
 	}
 
 }

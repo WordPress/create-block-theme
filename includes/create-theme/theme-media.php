@@ -5,6 +5,65 @@ require_once __DIR__ . '/theme-utils.php';
 class CBT_Theme_Media {
 
 	/**
+	 * Map of localized media URLs to their assigned theme-relative paths.
+	 *
+	 * @var array<string, string>
+	 */
+	private static $localized_media_paths = array();
+
+	/**
+	 * Get the assigned theme-relative path for a previously localized URL.
+	 *
+	 * @param string $url Media URL.
+	 * @return string|null Relative path if recorded, otherwise null.
+	 */
+	public static function get_localized_media_path( $url ) {
+		return isset( self::$localized_media_paths[ $url ] ) ? self::$localized_media_paths[ $url ] : null;
+	}
+
+	/**
+	 * Record the assigned theme-relative path for a localized media URL.
+	 *
+	 * @param string $url           Media URL.
+	 * @param string $relative_path Assigned theme-relative path.
+	 */
+	public static function set_localized_media_path( $url, $relative_path ) {
+		self::$localized_media_paths[ $url ] = $relative_path;
+	}
+
+	/**
+	 * Reset the in-memory map of localized media paths.
+	 */
+	public static function reset_localized_media_paths() {
+		self::$localized_media_paths = array();
+	}
+
+	/**
+	 * Resolve a non-colliding filename using a caller-supplied existence check.
+	 *
+	 * @param string   $filename        Desired filename (e.g. `hero.jpg`).
+	 * @param callable $exists_callback Callback receiving a candidate filename and returning true if it already exists.
+	 * @return string Unique filename (e.g. `hero-1.jpg`).
+	 */
+	public static function get_unique_media_filename( $filename, $exists_callback ) {
+		if ( ! call_user_func( $exists_callback, $filename ) ) {
+			return $filename;
+		}
+
+		$info      = pathinfo( $filename );
+		$name      = $info['filename'];
+		$extension = isset( $info['extension'] ) && '' !== $info['extension'] ? '.' . $info['extension'] : '';
+		$counter   = 1;
+
+		do {
+			$candidate = $name . '-' . $counter . $extension;
+			++$counter;
+		} while ( call_user_func( $exists_callback, $candidate ) );
+
+		return $candidate;
+	}
+
+	/**
 	 * Map a media URL to its target folder under the theme.
 	 *
 	 * Note: as of the validation added in add_media_to_local(), the `else`
@@ -41,6 +100,9 @@ class CBT_Theme_Media {
 	 * @return string Relative asset path, e.g. `/assets/images/example.jpg`.
 	 */
 	public static function get_media_relative_path_from_url( $url ) {
+		if ( isset( self::$localized_media_paths[ $url ] ) ) {
+			return self::$localized_media_paths[ $url ];
+		}
 		$filename = basename( (string) wp_parse_url( $url, PHP_URL_PATH ) );
 		return self::get_media_folder_path_from_url( $url ) . $filename;
 	}
@@ -361,12 +423,19 @@ class CBT_Theme_Media {
 	 * Add media files to the local theme
 	 */
 	public static function add_media_to_local( $media ) {
+		$media       = array_unique( $media );
 		$added_media = array();
 
 		foreach ( $media as $url ) {
 
 			// Pre-download URL extension allowlist — see is_allowed_media_url().
 			if ( ! self::is_allowed_media_url( $url ) ) {
+				continue;
+			}
+
+			$existing_relative_path = self::get_localized_media_path( $url );
+			if ( null !== $existing_relative_path && file_exists( get_stylesheet_directory() . DIRECTORY_SEPARATOR . $existing_relative_path ) ) {
+				$added_media[] = $url;
 				continue;
 			}
 
@@ -396,12 +465,20 @@ class CBT_Theme_Media {
 				continue;
 			}
 
-			$filename   = basename( (string) wp_parse_url( $url, PHP_URL_PATH ) );
-			$media_path = get_stylesheet_directory() . DIRECTORY_SEPARATOR . self::get_media_folder_path_from_url( $url );
+			$folder_path = self::get_media_folder_path_from_url( $url );
+			$filename    = basename( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+			$media_path  = get_stylesheet_directory() . DIRECTORY_SEPARATOR . $folder_path;
 			if ( ! is_dir( $media_path ) ) {
 				wp_mkdir_p( $media_path );
 			}
+			$filename = self::get_unique_media_filename(
+				$filename,
+				static function ( $candidate ) use ( $media_path ) {
+					return file_exists( $media_path . $candidate );
+				}
+			);
 			if ( rename( $download_file, $media_path . $filename ) ) {
+				self::set_localized_media_path( $url, $folder_path . $filename );
 				$added_media[] = $url;
 			} else {
 				@unlink( $download_file );
