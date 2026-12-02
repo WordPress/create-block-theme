@@ -138,6 +138,59 @@ class Test_Create_Block_Theme_Zip extends WP_UnitTestCase {
 		$this->assertSame( array(), $added_media, 'MIME mismatch URLs should not be reported as added to the ZIP.' );
 	}
 
+	public function test_add_media_to_zip_renames_colliding_filenames() {
+		CBT_Theme_Media::reset_localized_media_paths();
+
+		list( $zip, $tmp_path ) = $this->make_temp_zip( 'cbt-test' );
+
+		$png_bytes_first  = file_get_contents( __DIR__ . '/data/tiny.png' );
+		$png_bytes_second = $png_bytes_first . "\x00";
+		$url_first        = 'http://example.com/2024/01/hero.png';
+		$url_second       = 'http://example.com/2025/06/hero.png';
+
+		// phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		$mock = function ( $preempt, $args, $url ) use ( $png_bytes_first, $png_bytes_second, $url_first ) {
+			$tmp     = isset( $args['filename'] ) ? $args['filename'] : null;
+			$payload = ( $url === $url_first ) ? $png_bytes_first : $png_bytes_second;
+			if ( $tmp ) {
+				file_put_contents( $tmp, $payload );
+			}
+			return array(
+				'headers'  => array(),
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+				'body'     => '',
+				'cookies'  => array(),
+				'filename' => $tmp,
+			);
+		};
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+
+		$added_media = CBT_Theme_Zip::add_media_to_zip( $zip, array( $url_first, $url_second ) );
+
+		remove_filter( 'pre_http_request', $mock, 10 );
+		$zip->close();
+
+		try {
+			$this->assertSame( array( $url_first, $url_second ), $added_media );
+			$this->assertSame( '/assets/images/hero.png', CBT_Theme_Media::get_media_relative_path_from_url( $url_first ) );
+			$this->assertSame( '/assets/images/hero-1.png', CBT_Theme_Media::get_media_relative_path_from_url( $url_second ) );
+
+			$reader = new ZipArchive();
+			$this->assertTrue( true === $reader->open( $tmp_path ) );
+			$this->assertSame( $png_bytes_first, $reader->getFromName( 'cbt-test/assets/images/hero.png' ) );
+			$this->assertSame( $png_bytes_second, $reader->getFromName( 'cbt-test/assets/images/hero-1.png' ) );
+			$reader->close();
+		} finally {
+			if ( file_exists( $tmp_path ) ) {
+				@unlink( $tmp_path );
+			}
+			CBT_Theme_Media::reset_localized_media_paths();
+		}
+	}
+
 	/**
 	 * Integration-level test for the font sink would require seeding the
 	 * user global-styles post and getting WP_Theme_JSON_Resolver to surface

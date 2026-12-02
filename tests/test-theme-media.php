@@ -630,4 +630,75 @@ class Test_Create_Block_Theme_Media extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'http://example.com/evil.php', $tokens );
 		$this->assertStringNotContainsString( '/assets/', $tokens );
 	}
+
+	public function test_add_media_to_local_renames_colliding_filenames_and_rewrites_template() {
+		CBT_Theme_Media::reset_localized_media_paths();
+
+		$theme_assets_dir = get_stylesheet_directory() . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'images' . DIRECTORY_SEPARATOR;
+		$expected_first   = $theme_assets_dir . 'hero.png';
+		$expected_second  = $theme_assets_dir . 'hero-1.png';
+
+		foreach ( array( $expected_first, $expected_second ) as $path ) {
+			if ( file_exists( $path ) ) {
+				unlink( $path );
+			}
+		}
+
+		$png_bytes_first  = file_get_contents( __DIR__ . '/data/tiny.png' );
+		$png_bytes_second = $png_bytes_first . "\x00";
+		$url_first        = 'http://example.com/2024/01/hero.png';
+		$url_second       = 'http://example.com/2025/06/hero.png';
+
+		// phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		$mock = function ( $preempt, $args, $url ) use ( $png_bytes_first, $png_bytes_second, $url_first ) {
+			$tmp     = isset( $args['filename'] ) ? $args['filename'] : null;
+			$payload = ( $url === $url_first ) ? $png_bytes_first : $png_bytes_second;
+			if ( $tmp ) {
+				file_put_contents( $tmp, $payload );
+			}
+			return array(
+				'headers'  => array(),
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+				'body'     => '',
+				'cookies'  => array(),
+				'filename' => $tmp,
+			);
+		};
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+
+		$added_media = CBT_Theme_Media::add_media_to_local( array( $url_first, $url_second ) );
+
+		remove_filter( 'pre_http_request', $mock, 10 );
+
+		$this->assertSame( array( $url_first, $url_second ), $added_media );
+		$this->assertFileExists( $expected_first );
+		$this->assertFileExists( $expected_second );
+		$this->assertSame( $png_bytes_first, file_get_contents( $expected_first ) );
+		$this->assertSame( $png_bytes_second, file_get_contents( $expected_second ) );
+
+		$template          = new stdClass();
+		$template->content = '
+			<!-- wp:image -->
+			<figure><img src="' . $url_first . '" alt="" /></figure>
+			<!-- /wp:image -->
+			<!-- wp:image -->
+			<figure><img src="' . $url_second . '" alt="" /></figure>
+			<!-- /wp:image -->
+		';
+
+		$new_template = CBT_Theme_Media::make_template_images_local( $template, $added_media );
+
+		$this->assertStringContainsString( '/assets/images/hero.png', $new_template->content );
+		$this->assertStringContainsString( '/assets/images/hero-1.png', $new_template->content );
+
+		foreach ( array( $expected_first, $expected_second ) as $path ) {
+			if ( file_exists( $path ) ) {
+				unlink( $path );
+			}
+		}
+		CBT_Theme_Media::reset_localized_media_paths();
+	}
 }

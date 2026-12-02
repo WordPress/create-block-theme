@@ -290,6 +290,12 @@ class CBT_Theme_Zip {
 				continue;
 			}
 
+			$existing_relative_path = CBT_Theme_Media::get_localized_media_path( $url );
+			if ( null !== $existing_relative_path && $zip->locateNameInTheme( ltrim( $existing_relative_path, '/' ) ) ) {
+				$added_media[] = $url;
+				continue;
+			}
+
 			$folder_path   = CBT_Theme_Media::get_media_folder_path_from_url( $url );
 			$download_file = download_url( $url );
 
@@ -322,12 +328,19 @@ class CBT_Theme_Zip {
 			// removing the tmp file immediately would leave an empty entry
 			// in the final archive.
 			$file_name = basename( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+			$file_name = CBT_Theme_Media::get_unique_media_filename(
+				$file_name,
+				static function ( $candidate ) use ( $zip, $folder_path ) {
+					return $zip->locateNameInTheme( ltrim( $folder_path, '/' ) . $candidate );
+				}
+			);
 			$bytes     = file_get_contents( $download_file );
 			@unlink( $download_file );
 			if ( false === $bytes ) {
 				continue;
 			}
 			if ( $zip->addFromStringToTheme( ltrim( $folder_path, '/' ) . $file_name, $bytes ) ) {
+				CBT_Theme_Media::set_localized_media_path( $url, $folder_path . $file_name );
 				$added_media[] = $url;
 			}
 		}
