@@ -340,6 +340,14 @@ class CBT_Theme_Fonts {
 		$theme_json           = CBT_Theme_JSON_Resolver::get_theme_file_contents();
 		$copied_font_families = self::copy_font_assets_to_theme( $font_families_to_copy );
 
+		// A child theme's font families replace the parent's, so start from the parent's fonts.
+		$parent_theme = wp_get_theme()->parent();
+		if ( $parent_theme && ! isset( $theme_json['settings']['typography']['fontFamilies'] ) ) {
+			$parent_theme_json = wp_json_file_decode( $parent_theme->get_stylesheet_directory() . '/theme.json', array( 'associative' => true ) );
+
+			$theme_json['settings']['typography']['fontFamilies'] = $parent_theme_json['settings']['typography']['fontFamilies'] ?? array();
+		}
+
 		$theme_json['settings']['typography']['fontFamilies'] = array_merge(
 			$theme_json['settings']['typography']['fontFamilies'] ?? array(),
 			$copied_font_families

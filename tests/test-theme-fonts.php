@@ -57,6 +57,24 @@ class Test_Create_Block_Theme_Fonts extends WP_UnitTestCase {
 		$this->uninstall_theme( $test_theme_slug );
 	}
 
+	public function test_copy_activated_fonts_to_child_theme_keeps_parent_fonts() {
+		wp_set_current_user( self::$admin_id );
+
+		$parent_theme_slug = $this->create_blank_theme();
+		$child_theme_slug  = $this->create_child_theme();
+
+		$this->activate_user_font();
+		$this->save_theme();
+
+		$theme_data_after = CBT_Theme_JSON_Resolver::get_theme_data()->get_settings();
+		$font_slugs       = array_column( $theme_data_after['typography']['fontFamilies']['theme'], 'slug' );
+
+		$this->assertSame( array( 'system-font', 'open-sans' ), $font_slugs );
+
+		$this->uninstall_theme( $child_theme_slug );
+		delete_theme( $parent_theme_slug );
+	}
+
 	public function test_remove_deactivated_fonts_from_theme() {
 		wp_set_current_user( self::$admin_id );
 
@@ -396,6 +414,23 @@ class Test_Create_Block_Theme_Fonts extends WP_UnitTestCase {
 		rest_do_request( $request );
 
 		CBT_Theme_JSON_Resolver::clean_cached_data();
+
+		return $test_theme_slug;
+	}
+
+	private function create_child_theme() {
+
+		$test_theme_slug = 'cbttestchildtheme';
+
+		delete_theme( $test_theme_slug );
+
+		$request = new WP_REST_Request( 'POST', '/create-block-theme/v1/create-child' );
+		$request->set_param( 'name', $test_theme_slug );
+		rest_do_request( $request );
+
+		// Earlier tests can leave a stale theme cache, which drops the child's parent.
+		wp_clean_themes_cache();
+		switch_theme( $test_theme_slug );
 
 		return $test_theme_slug;
 	}
