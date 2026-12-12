@@ -20,7 +20,23 @@ class CBT_Theme_Tags {
 			$theme['tags-features'] ?? array(),
 		);
 		$custom_tags          = array_map( 'trim', explode( ',', $theme['tags_custom'] ?? '' ) );
-		$tags                 = array_unique( array_merge( $checkbox_tags_merged, $custom_tags ) );
+		$tags                 = array_merge( $checkbox_tags_merged, $custom_tags );
+
+		// Theme directory tags are lowercase and hyphenated. Normalize
+		// tags coming from the editor (where pretty names such as
+		// "Block Styles" can be entered) or from an existing style.css
+		// (e.g. "Blog", "RTL-Language-Support"), and drop duplicates
+		// that only differ by case or spacing.
+		$tags = array_map(
+			static function ( $tag ) {
+				$tag = strtolower( trim( (string) $tag ) );
+				$tag = preg_replace( '/[\s_]+/', '-', $tag );
+				$tag = preg_replace( '/-+/', '-', $tag );
+				return trim( $tag, '-' );
+			},
+			$tags
+		);
+		$tags = array_unique( array_filter( $tags ) );
 
 		return implode( ', ', $tags );
 	}
