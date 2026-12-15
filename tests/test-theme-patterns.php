@@ -341,9 +341,6 @@ class Test_Create_Block_Theme_Patterns extends WP_UnitTestCase {
 		// The header must contain the slug, not the display name.
 		$this->assertStringContainsString( 'Categories: category-slug', $pattern->content );
 		$this->assertStringNotContainsString( 'Categories: Category Name', $pattern->content );
-
-		// Cleanup.
-		wp_delete_term( (int) $term['term_id'], 'wp_pattern_category' );
 	}
 
 	/**
@@ -369,10 +366,6 @@ class Test_Create_Block_Theme_Patterns extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'category-two-slug', $pattern->content );
 		$this->assertStringNotContainsString( 'Category One', $pattern->content );
 		$this->assertStringNotContainsString( 'Category Two', $pattern->content );
-
-		// Cleanup.
-		wp_delete_term( (int) $term_a['term_id'], 'wp_pattern_category' );
-		wp_delete_term( (int) $term_b['term_id'], 'wp_pattern_category' );
 	}
 
 	public function test_prepare_template_for_export_preserves_trusted_localize_markers() {
