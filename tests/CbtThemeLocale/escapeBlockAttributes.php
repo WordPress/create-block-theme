@@ -13,6 +13,27 @@ require_once __DIR__ . '/base.php';
 class CBT_Theme_Locale_EscapeBlockAttributes extends CBT_Theme_Locale_UnitTestCase {
 
 	/**
+	 * Block names registered during tests to clean up in tear_down().
+	 *
+	 * @var string[]
+	 */
+	private $registered_test_blocks = array();
+
+	/**
+	 * Tears down tests.
+	 */
+	public function tear_down() {
+		foreach ( $this->registered_test_blocks as $block_name ) {
+			if ( WP_Block_Type_Registry::get_instance()->is_registered( $block_name ) ) {
+				unregister_block_type( $block_name );
+			}
+		}
+		$this->registered_test_blocks = array();
+
+		parent::tear_down();
+	}
+
+	/**
 	 * @dataProvider data_test_escape_block_attributes
 	 */
 	public function test_escape_block_attributes( $block_markup, $expected_markup ) {
@@ -121,6 +142,117 @@ class CBT_Theme_Locale_EscapeBlockAttributes extends CBT_Theme_Locale_UnitTestCa
 		$this->assertStringContainsString( '"url":"\\u003c?php echo \\u0022kept encoded\\u0022; ?\\u003e"', $escaped_markup );
 		$this->assertStringContainsString( '"title":"Keep \\u002d\\u002d \\u003c \\u003e \\u0026 encoded"', $escaped_markup );
 		$this->assertStringNotContainsString( '"url":"<?php', $escaped_markup );
+	}
+
+	public function test_escape_non_core_block_content_role_attributes() {
+		$block_name                     = 'woocommerce/mini-cart-shopping-button-block';
+		$this->registered_test_blocks[] = $block_name;
+
+		register_block_type(
+			$block_name,
+			array(
+				'attributes' => array(
+					'startShoppingButtonLabel' => array(
+						'type' => 'string',
+						'role' => 'content',
+					),
+					'legacyLabel'              => array(
+						'type'               => 'string',
+						'__experimentalRole' => 'content',
+					),
+					'variant'                  => array(
+						'type' => 'string',
+					),
+					'count'                    => array(
+						'type' => 'integer',
+						'role' => 'content',
+					),
+					'emptyLabel'               => array(
+						'type' => 'string',
+						'role' => 'content',
+					),
+					'sourcedText'              => array(
+						'type'   => 'string',
+						'role'   => 'content',
+						'source' => 'html',
+					),
+					'url'                      => array(
+						'type' => 'string',
+						'role' => 'content',
+					),
+					'slug'                     => array(
+						'type' => 'string',
+						'role' => 'content',
+					),
+					'className'                => array(
+						'type' => 'string',
+						'role' => 'content',
+					),
+					'anchor'                   => array(
+						'type' => 'string',
+						'role' => 'content',
+					),
+					'size'                     => array(
+						'type' => 'string',
+						'role' => 'content',
+						'enum' => array( 'small', 'large' ),
+					),
+					'link'                     => array(
+						'type'   => 'string',
+						'role'   => 'content',
+						'format' => 'uri',
+					),
+				),
+			)
+		);
+
+		$block_markup    = '<!-- wp:woocommerce/mini-cart-shopping-button-block {"startShoppingButtonLabel":"Shop","legacyLabel":"Browse","variant":"outline","count":3,"emptyLabel":"","sourcedText":"Raw","url":"/shop","slug":"shop","className":"is-style-fill","anchor":"top","size":"large","link":"https://example.com"} /-->';
+		$expected_markup = '<!-- wp:woocommerce/mini-cart-shopping-button-block {"startShoppingButtonLabel":"<?php esc_attr_e(\'Shop\', \'test-locale-theme\');?>","legacyLabel":"<?php esc_attr_e(\'Browse\', \'test-locale-theme\');?>","variant":"outline","count":3,"emptyLabel":"","sourcedText":"Raw","url":"/shop","slug":"shop","className":"is-style-fill","anchor":"top","size":"large","link":"https://example.com"} /-->';
+
+		$blocks         = parse_blocks( $block_markup );
+		$escaped_blocks = CBT_Theme_Locale::escape_text_content_of_blocks( $blocks );
+		$escaped_markup = serialize_blocks( $escaped_blocks );
+		$escaped_markup = CBT_Theme_Locale::escape_block_attribute_strings( $escaped_markup );
+
+		$this->assertEquals( $expected_markup, $escaped_markup );
+	}
+
+	public function test_escape_core_block_ignores_content_role_attributes() {
+		$block_name                     = 'core/cbt-test';
+		$this->registered_test_blocks[] = $block_name;
+
+		register_block_type(
+			$block_name,
+			array(
+				'attributes' => array(
+					'label' => array(
+						'type' => 'string',
+						'role' => 'content',
+					),
+				),
+			)
+		);
+
+		// Core blocks only use the curated list, so `role: content` is ignored.
+		$block_markup = '<!-- wp:cbt-test {"label":"Hello"} /-->';
+
+		$blocks         = parse_blocks( $block_markup );
+		$escaped_blocks = CBT_Theme_Locale::escape_text_content_of_blocks( $blocks );
+		$escaped_markup = serialize_blocks( $escaped_blocks );
+		$escaped_markup = CBT_Theme_Locale::escape_block_attribute_strings( $escaped_markup );
+
+		$this->assertEquals( $block_markup, $escaped_markup );
+	}
+
+	public function test_escape_unregistered_non_core_block_remains_unchanged() {
+		$block_markup = '<!-- wp:my-plugin/unregistered {"label":"Hello"} /-->';
+
+		$blocks         = parse_blocks( $block_markup );
+		$escaped_blocks = CBT_Theme_Locale::escape_text_content_of_blocks( $blocks );
+		$escaped_markup = serialize_blocks( $escaped_blocks );
+		$escaped_markup = CBT_Theme_Locale::escape_block_attribute_strings( $escaped_markup );
+
+		$this->assertEquals( $block_markup, $escaped_markup );
 	}
 
 	public function data_test_escape_block_attributes() {

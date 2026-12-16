@@ -255,7 +255,11 @@ class CBT_Theme_Locale {
 	/**
 	 * Get the list of block attributes that should be localized.
 	 *
-	 * @param string $block_name The block name.
+	 * Core blocks use only a curated list, so their behavior is unchanged.
+	 * Non-core blocks use `WP_Block_Type_Registry` and localize `string`
+	 * attributes marked `"role": "content"`.
+	 *
+	 * @param string $block_name The full block name (including namespace).
 	 * @return array|null The array of attribute names to localize.
 	 *      Returns null if the block does not have localizable attributes.
 	 */
@@ -278,9 +282,45 @@ class CBT_Theme_Locale {
 				return array( 'moreText' );
 			case 'core/read-more':
 				return array( 'content' );
-			default:
-				return null;
 		}
+
+		// Core blocks only use the curated list above, so their behavior never changes.
+		if ( str_starts_with( $block_name, 'core/' ) ) {
+			return null;
+		}
+
+		if ( ! class_exists( 'WP_Block_Type_Registry' ) ) {
+			return null;
+		}
+
+		$block_type = WP_Block_Type_Registry::get_instance()->get_registered( $block_name );
+		if ( ! $block_type || empty( $block_type->attributes ) || ! is_array( $block_type->attributes ) ) {
+			return null;
+		}
+
+		// Attributes that hold non-translatable values even when marked `role: content`.
+		$non_translatable_attrs = array( 'url', 'href', 'src', 'id', 'slug', 'className', 'anchor', 'tagName', 'rel', 'linkTarget' );
+
+		$localizable_attrs = array();
+		foreach ( $block_type->attributes as $attr_name => $attr_schema ) {
+			if ( ! is_array( $attr_schema ) || in_array( $attr_name, $non_translatable_attrs, true ) ) {
+				continue;
+			}
+
+			// Fixed choices (enum) and URI-formatted strings are not free text.
+			if ( isset( $attr_schema['enum'] ) || in_array( $attr_schema['format'] ?? null, array( 'uri', 'url', 'uri-reference' ), true ) ) {
+				continue;
+			}
+
+			$is_string = isset( $attr_schema['type'] ) && 'string' === $attr_schema['type'];
+			$role      = $attr_schema['role'] ?? $attr_schema['__experimentalRole'] ?? null;
+
+			if ( $is_string && 'content' === $role && ! isset( $attr_schema['source'] ) ) {
+				$localizable_attrs[] = $attr_name;
+			}
+		}
+
+		return ! empty( $localizable_attrs ) ? $localizable_attrs : null;
 	}
 
 	/*
@@ -392,7 +432,8 @@ class CBT_Theme_Locale {
 				$self_closer = isset( $matches[3] ) ? $matches[3] : '';
 
 				// Get localizable attributes for this block.
-				$localizable_attrs = self::get_localizable_block_attributes( 'core/' . $block_name );
+				$full_block_name   = str_contains( $block_name, '/' ) ? $block_name : 'core/' . $block_name;
+				$localizable_attrs = self::get_localizable_block_attributes( $full_block_name );
 
 				// If no localizable attributes for this block, return unchanged.
 				if ( ! $localizable_attrs ) {
@@ -412,8 +453,8 @@ class CBT_Theme_Locale {
 				$modified        = false;
 				foreach ( $localizable_attrs as $attr_name ) {
 					if ( isset( $attrs[ $attr_name ] ) && is_string( $attrs[ $attr_name ] ) ) {
-						// Skip if already escaped.
-						if ( str_starts_with( $attrs[ $attr_name ], '<?php' ) ) {
+						// Skip if empty or already escaped.
+						if ( '' === $attrs[ $attr_name ] || str_starts_with( $attrs[ $attr_name ], '<?php' ) ) {
 							continue;
 						}
 
