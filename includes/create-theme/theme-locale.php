@@ -299,11 +299,16 @@ class CBT_Theme_Locale {
 		}
 
 		// Attributes that hold non-translatable values even when marked `role: content`.
-		$non_translatable_attrs = array( 'url', 'href', 'src', 'id', 'slug' );
+		$non_translatable_attrs = array( 'url', 'href', 'src', 'id', 'slug', 'className', 'anchor', 'tagName', 'rel', 'linkTarget' );
 
 		$localizable_attrs = array();
 		foreach ( $block_type->attributes as $attr_name => $attr_schema ) {
 			if ( ! is_array( $attr_schema ) || in_array( $attr_name, $non_translatable_attrs, true ) ) {
+				continue;
+			}
+
+			// Fixed choices (enum) and URI-formatted strings are not free text.
+			if ( isset( $attr_schema['enum'] ) || in_array( $attr_schema['format'] ?? null, array( 'uri', 'url', 'uri-reference' ), true ) ) {
 				continue;
 			}
 

@@ -217,6 +217,33 @@ class CBT_Theme_Locale_EscapeBlockAttributes extends CBT_Theme_Locale_UnitTestCa
 		$this->assertEquals( $expected_markup, $escaped_markup );
 	}
 
+	public function test_escape_core_block_ignores_content_role_attributes() {
+		$block_name                     = 'core/cbt-test';
+		$this->registered_test_blocks[] = $block_name;
+
+		register_block_type(
+			$block_name,
+			array(
+				'attributes' => array(
+					'label' => array(
+						'type' => 'string',
+						'role' => 'content',
+					),
+				),
+			)
+		);
+
+		// Core blocks only use the curated list, so `role: content` is ignored.
+		$block_markup = '<!-- wp:cbt-test {"label":"Hello"} /-->';
+
+		$blocks         = parse_blocks( $block_markup );
+		$escaped_blocks = CBT_Theme_Locale::escape_text_content_of_blocks( $blocks );
+		$escaped_markup = serialize_blocks( $escaped_blocks );
+		$escaped_markup = CBT_Theme_Locale::escape_block_attribute_strings( $escaped_markup );
+
+		$this->assertEquals( $block_markup, $escaped_markup );
+	}
+
 	public function test_escape_unregistered_non_core_block_remains_unchanged() {
 		$block_markup = '<!-- wp:my-plugin/unregistered {"label":"Hello"} /-->';
 
