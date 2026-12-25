@@ -47,4 +47,15 @@ class CBT_ThemeReadme_AddOrUpdateSection extends CBT_Theme_Readme_UnitTestCase {
 		$readme = CBT_Theme_Readme::add_or_update_section( $section_title, $section_content );
 		$this->assertStringNotContainsString( $section_title, $readme, 'The title of an empty section should not be added.' );
 	}
+
+	public function test_remove_existing_section_with_empty_content() {
+		$section_title   = 'Test Section';
+		$section_content = 'Test content abc123';
+
+		$readme = CBT_Theme_Readme::add_or_update_section( $section_title, $section_content );
+		$readme = CBT_Theme_Readme::add_or_update_section( $section_title, '', $readme );
+
+		$this->assertStringNotContainsString( $section_title, $readme );
+		$this->assertStringNotContainsString( $section_content, $readme );
+	}
 }

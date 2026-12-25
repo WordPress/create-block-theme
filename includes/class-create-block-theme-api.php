@@ -337,10 +337,16 @@ class CBT_Theme_API {
 		$style_css = file_get_contents( get_stylesheet_directory() . '/style.css' );
 		$style_css = CBT_Theme_Styles::update_style_css( $style_css, $theme );
 		file_put_contents( get_stylesheet_directory() . '/style.css', $style_css );
+		$readme_theme = $theme;
 
+		foreach ( array( 'description', 'recommended_plugins', 'font_credits', 'image_credits' ) as $field ) {
+			if ( ! $request->has_param( $field ) ) {
+				unset( $readme_theme[ $field ] );
+			}
+		}
 		file_put_contents(
 			CBT_Theme_Readme::file_path(),
-			CBT_Theme_Readme::update( $theme, CBT_Theme_Readme::get_content() )
+			CBT_Theme_Readme::update( $readme_theme, CBT_Theme_Readme::get_content() )
 		);
 
 		// Replace Screenshot

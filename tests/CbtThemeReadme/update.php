@@ -41,6 +41,28 @@ class CBT_ThemeReadme_Update extends CBT_Theme_Readme_UnitTestCase {
 		}
 	}
 
+	public function test_clear_metadata_sections() {
+		$readme_content = "== Recommended Plugins ==\n\nOld plugins\n\n"
+			. "== Fonts ==\n\nOld font credits\n\n"
+			. "== Images ==\n\nOld image credits\n\n";
+
+		$data = array(
+			'requires_wp'         => '',
+			'recommended_plugins' => '',
+			'font_credits'        => '',
+		);
+
+		$readme_content = "== Test Theme ==\n\nRequires at least: 6.7\nTested up to: 6.7\n\n"
+			. $readme_content;
+
+		$readme = CBT_Theme_Readme::update( $data, $readme_content );
+
+		$this->assertStringNotContainsString( '== Recommended Plugins ==', $readme );
+		$this->assertStringNotContainsString( '== Fonts ==', $readme );
+		$this->assertStringContainsString( '== Images ==', $readme );
+		$this->assertStringContainsString( 'Old image credits', $readme );
+	}
+
 	public function data_test_update() {
 		return array(
 			'complete data'        => array(

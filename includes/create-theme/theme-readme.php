@@ -209,7 +209,9 @@ GNU General Public License for more details.
 		$font_credits        = $theme['font_credits'] ?? '';
 
 		// Update description.
-		$readme_content = self::add_or_update_section( 'Description', $description, $readme_content );
+		if ( isset( $theme['description'] ) ) {
+			$readme_content = self::add_or_update_section( 'Description', $description, $readme_content );
+		}
 
 		// Update Author/Contributors.
 		$readme_content = self::add_or_update_prop( 'Contributors', $author, $readme_content );
@@ -221,13 +223,19 @@ GNU General Public License for more details.
 		$readme_content = self::add_or_update_prop( 'Tested up to', $wp_version, $readme_content );
 
 		// Update recommended plugins section.
-		$readme_content = self::add_or_update_section( 'Recommended Plugins', $recommended_plugins, $readme_content );
+		if ( isset( $theme['recommended_plugins'] ) ) {
+			$readme_content = self::add_or_update_section( 'Recommended Plugins', $recommended_plugins, $readme_content );
+		}
 
 		// Update font credits section.
-		$readme_content = self::add_or_update_section( 'Fonts', $font_credits, $readme_content );
+		if ( isset( $theme['font_credits'] ) ) {
+			$readme_content = self::add_or_update_section( 'Fonts', $font_credits, $readme_content );
+		}
 
 		// Update image credits section.
-		$readme_content = self::add_or_update_section( 'Images', $image_credits, $readme_content );
+		if ( isset( $theme['image_credits'] ) ) {
+			$readme_content = self::add_or_update_section( 'Images', $image_credits, $readme_content );
+		}
 
 		// Sanitize the readme content.
 		$readme_content = self::sanitize( $readme_content );
@@ -245,16 +253,17 @@ GNU General Public License for more details.
 	 * @return void
 	 */
 	public static function add_or_update_section( $section_title, $section_content, $readme_content = '' ) {
-		// If the section content is empty, return the current content. This avoids adding empty sections.
-		if ( empty( $section_content ) ) {
-			return $readme_content;
-		}
-
-			$section_content = trim( $section_content, "\r" );
-			$section_content = trim( $section_content, "\n" );
+		$section_content = trim( $section_content, "\r" );
+		$section_content = trim( $section_content, "\n" );
 
 		// Regular expression to find the section, handling both '==' and '==='
-		$pattern     = '/(={2,3}\s*' . preg_quote( $section_title, '/' ) . '\s*={2,3})(.*?)(?=(={2,3}|$))/s';
+		$pattern = '/(={2,3}\s*' . preg_quote( $section_title, '/' ) . '\s*={2,3})(.*?)(?=(={2,3}|$))/s';
+
+		// Remove an existing section when its content is cleared.
+		if ( '' === $section_content ) {
+			return preg_replace( $pattern, '', $readme_content );
+		}
+
 		$replacement = "== $section_title ==\n\n$section_content\n\n";
 
 		// Check if the section exists
