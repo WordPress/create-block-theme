@@ -3,6 +3,8 @@
  */
 import { __ } from '@wordpress/i18n';
 import { useSelect, useDispatch } from '@wordpress/data';
+import { store as coreStore } from '@wordpress/core-data';
+import { store as editorStore } from '@wordpress/editor';
 import { store as noticesStore } from '@wordpress/notices';
 import apiFetch from '@wordpress/api-fetch';
 import {
@@ -23,6 +25,7 @@ import ScreenHeader from './screen-header';
 
 const PREFERENCE_SCOPE = 'create-block-theme';
 const PREFERENCE_KEY = 'save-changes';
+const PATTERN_POST_TYPE = 'wp_block';
 
 export const SaveThemePanel = () => {
 	const preference = useSelect( ( select ) => {
@@ -44,6 +47,14 @@ export const SaveThemePanel = () => {
 		};
 	}, [] );
 
+	const isEditingPattern = useSelect(
+		( select ) =>
+			select( editorStore ).getCurrentPostType() === PATTERN_POST_TYPE,
+		[]
+	);
+
+	const { __experimentalGetDirtyEntityRecords: getDirtyEntityRecords } =
+		useSelect( coreStore );
 	const { createErrorNotice } = useDispatch( noticesStore );
 	const { set: setPreference } = useDispatch( preferencesStore );
 
@@ -54,7 +65,23 @@ export const SaveThemePanel = () => {
 		} );
 	};
 
+	const hasUnsavedPatterns = () =>
+		getDirtyEntityRecords().some(
+			( { name } ) => name === PATTERN_POST_TYPE
+		);
+
 	const handleSaveClick = () => {
+		if ( preference.savePatterns && hasUnsavedPatterns() ) {
+			createErrorNotice(
+				__(
+					'You have unsaved pattern changes. Please save them in the Editor before saving patterns to the theme.',
+					'create-block-theme'
+				),
+				{ type: 'snackbar' }
+			);
+			return;
+		}
+
 		apiFetch( {
 			path: '/create-block-theme/v1/save',
 			method: 'POST',
@@ -72,17 +99,9 @@ export const SaveThemePanel = () => {
 					)
 				);
 
-				const searchParams = new URLSearchParams(
-					window?.location?.search
-				);
 				// If user is editing a pattern and savePatterns is true, redirect back to the patterns page.
-				if (
-					preference.savePatterns &&
-					searchParams.get( 'postType' ) === 'wp_block' &&
-					searchParams.get( 'postId' )
-				) {
-					window.location =
-						'/wp-admin/site-editor.php?postType=wp_block';
+				if ( preference.savePatterns && isEditingPattern ) {
+					window.location.href = 'site-editor.php?postType=wp_block';
 				} else {
 					// If user is not editing a pattern, reload the editor.
 					window.location.reload();
