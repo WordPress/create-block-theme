@@ -155,17 +155,17 @@ class CBT_Theme_Zip {
 				// Get real and relative path for current file
 				$file_path = wp_normalize_path( $file );
 
+				$relative_path = substr( $file_path, strlen( $theme_path ) + 1 );
+
 				// If the path is for templates/parts ignore it
 				if (
-					strpos( $file_path, 'block-template-parts/' ) ||
-					strpos( $file_path, 'block-templates/' ) ||
-					strpos( $file_path, 'templates/' ) ||
-					strpos( $file_path, 'parts/' )
+					0 === strpos( $relative_path, 'block-template-parts/' ) ||
+					0 === strpos( $relative_path, 'block-templates/' ) ||
+					0 === strpos( $relative_path, 'templates/' ) ||
+					0 === strpos( $relative_path, 'parts/' )
 				) {
 					continue;
 				}
-
-				$relative_path = substr( $file_path, strlen( $theme_path ) + 1 );
 
 				// Replace only text files, skip png's and other stuff.
 				$valid_extensions       = array( 'php', 'css', 'scss', 'js', 'txt', 'html' );
