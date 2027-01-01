@@ -47,4 +47,15 @@ class CBT_ThemeReadme_AddOrUpdateSection extends CBT_Theme_Readme_UnitTestCase {
 		$readme = CBT_Theme_Readme::add_or_update_section( $section_title, $section_content );
 		$this->assertStringNotContainsString( $section_title, $readme, 'The title of an empty section should not be added.' );
 	}
+
+	public function test_inline_equals_do_not_end_a_section() {
+		$fonts  = "== Fonts ==\nFont details.\n";
+		$readme = "== Description ==\nCompare a == b in prose.\nSecond line.\n\n" . $fonts;
+
+		$this->assertSame( $fonts, CBT_Theme_Readme::add_or_update_section( 'Description', '', $readme ) );
+		$this->assertSame(
+			"== Description ==\n\nUpdated.\n\n" . $fonts,
+			CBT_Theme_Readme::add_or_update_section( 'Description', 'Updated.', $readme )
+		);
+	}
 }

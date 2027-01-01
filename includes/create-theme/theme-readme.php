@@ -245,16 +245,17 @@ GNU General Public License for more details.
 	 * @return void
 	 */
 	public static function add_or_update_section( $section_title, $section_content, $readme_content = '' ) {
-		// If the section content is empty, return the current content. This avoids adding empty sections.
+		// Only complete heading lines delimit sections. Inline equals signs are prose.
+		$pattern = '/^={2,3}[^\S\r\n]*' . preg_quote( $section_title, '/' ) . '[^\S\r\n]*={2,3}[^\S\r\n]*\r?$.*?(?=^={2,3}[^=\r\n][^\r\n]*={2,3}[^\S\r\n]*\r?$|\z)/ms';
+
+		// If the section content is empty, remove any existing section. This also avoids adding empty sections.
 		if ( empty( $section_content ) ) {
-			return $readme_content;
+			return preg_replace( $pattern, '', $readme_content );
 		}
 
-			$section_content = trim( $section_content, "\r" );
-			$section_content = trim( $section_content, "\n" );
+		$section_content = trim( $section_content, "\r" );
+		$section_content = trim( $section_content, "\n" );
 
-		// Regular expression to find the section, handling both '==' and '==='
-		$pattern     = '/(={2,3}\s*' . preg_quote( $section_title, '/' ) . '\s*={2,3})(.*?)(?=(={2,3}|$))/s';
 		$replacement = "== $section_title ==\n\n$section_content\n\n";
 
 		// Check if the section exists
@@ -287,7 +288,7 @@ GNU General Public License for more details.
 	 */
 	private static function add_or_update_prop( $prop_name, $prop_value, $readme_content ) {
 		if ( empty( $prop_value ) ) {
-			return $readme_content;
+			return preg_replace( '/^' . preg_quote( $prop_name, '/' ) . ':.*(?:\r?\n)?/m', '', $readme_content );
 		}
 		$pattern = '/(' . preg_quote( $prop_name, '/' ) . ')(.*?)(\n|$)/s';
 		preg_match_all( $pattern, $readme_content, $matches );
