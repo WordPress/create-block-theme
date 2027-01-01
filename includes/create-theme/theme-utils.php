@@ -72,6 +72,7 @@ class CBT_Theme_Utils {
 			// Create Directories
 			if ( $file->isDir() ) {
 				wp_mkdir_p( $location . DIRECTORY_SEPARATOR . $files->getSubPathname() );
+				continue;
 			}
 
 			// If the path is for templates/parts ignore it
