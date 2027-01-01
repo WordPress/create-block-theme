@@ -138,6 +138,42 @@ class Test_Create_Block_Theme_Zip extends WP_UnitTestCase {
 		$this->assertSame( array(), $added_media, 'MIME mismatch URLs should not be reported as added to the ZIP.' );
 	}
 
+	public function test_copy_theme_to_zip_only_skips_root_template_folders() {
+		// A source folder ending in "parts" used to cause every file to be skipped.
+		$source  = get_temp_dir() . uniqid( 'cbt-zip-' ) . '/spare-parts';
+		$copied  = array( 'style.css', 'functions.php', 'assets/spare-parts/extra.css', 'assets/templates/extra.css' );
+		$skipped = array( 'templates/index.html', 'parts/header.html', 'block-templates/index.html', 'block-template-parts/header.html' );
+
+		foreach ( array_merge( $copied, $skipped ) as $file ) {
+			wp_mkdir_p( dirname( "$source/$file" ) );
+			file_put_contents( "$source/$file", 'content' );
+		}
+
+		list( $zip, $tmp_path ) = $this->make_temp_zip( 'spare-parts' );
+
+		$filter = function () use ( $source ) {
+			return $source;
+		};
+		add_filter( 'stylesheet_directory', $filter );
+		CBT_Theme_Zip::copy_theme_to_zip( $zip, null, null );
+		remove_filter( 'stylesheet_directory', $filter );
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- ZipArchive::close() warns if the archive ended up empty; the assertions below cover that.
+		@$zip->close();
+
+		$reader = new ZipArchive();
+		$this->assertTrue( $reader->open( $tmp_path ), 'The zip should contain files.' );
+
+		foreach ( $copied as $file ) {
+			$this->assertNotFalse( $reader->locateName( "spare-parts/$file" ), "$file should be in the zip" );
+		}
+		foreach ( $skipped as $file ) {
+			$this->assertFalse( $reader->locateName( "spare-parts/$file" ), "$file should not be in the zip" );
+		}
+
+		$reader->close();
+		@unlink( $tmp_path );
+	}
+
 	/**
 	 * Integration-level test for the font sink would require seeding the
 	 * user global-styles post and getting WP_Theme_JSON_Resolver to surface
