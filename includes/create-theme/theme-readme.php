@@ -245,8 +245,8 @@ GNU General Public License for more details.
 	 * @return void
 	 */
 	public static function add_or_update_section( $section_title, $section_content, $readme_content = '' ) {
-		// Regular expression to find the section, handling both '==' and '==='
-		$pattern     = '/(={2,3}\s*' . preg_quote( $section_title, '/' ) . '\s*={2,3})(.*?)(?=(={2,3}|$))/s';
+		// Only complete heading lines delimit sections. Inline equals signs are prose.
+		$pattern = '/^={2,3}[^\S\r\n]*' . preg_quote( $section_title, '/' ) . '[^\S\r\n]*={2,3}[^\S\r\n]*\r?$.*?(?=^={2,3}[^=\r\n][^\r\n]*={2,3}[^\S\r\n]*\r?$|\z)/ms';
 
 		// If the section content is empty, remove any existing section. This also avoids adding empty sections.
 		if ( empty( $section_content ) ) {
